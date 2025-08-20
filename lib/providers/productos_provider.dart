@@ -8,12 +8,14 @@ class ProductosProvider with ChangeNotifier {
   List<Producto> _productos = [];
   List<Producto> _productosFiltrados = [];
   bool _isLoading = false;
+  bool _isOperating = false; // Para operaciones CRUD
   String? _error;
   String _searchQuery = '';
 
   // Getters
   List<Producto> get productos => _productosFiltrados;
   bool get isLoading => _isLoading;
+  bool get isOperating => _isOperating;
   String? get error => _error;
   String get searchQuery => _searchQuery;
   bool get hasProductos => _productos.isNotEmpty;
@@ -30,6 +32,65 @@ class ProductosProvider with ChangeNotifier {
     } catch (e) {
       _setError(e.toString());
       _setLoading(false);
+    }
+  }
+
+  // Crear producto
+  Future<bool> crearProducto(ProductoCreate productoData) async {
+    _setOperating(true);
+    _clearError();
+
+    try {
+      final nuevoProducto = await _productosService.crearProducto(productoData);
+      _productos.insert(0, nuevoProducto);
+      _aplicarFiltros();
+      _setOperating(false);
+      return true;
+    } catch (e) {
+      _setError(e.toString());
+      _setOperating(false);
+      return false;
+    }
+  }
+
+  // Actualizar producto
+  Future<bool> actualizarProducto(String id, ProductoUpdate productoData) async {
+    _setOperating(true);
+    _clearError();
+
+    try {
+      final productoActualizado = await _productosService.actualizarProducto(id, productoData);
+      final index = _productos.indexWhere((p) => p.id == id);
+      if (index != -1) {
+        _productos[index] = productoActualizado;
+        _aplicarFiltros();
+      }
+      _setOperating(false);
+      return true;
+    } catch (e) {
+      _setError(e.toString());
+      _setOperating(false);
+      return false;
+    }
+  }
+
+  // Eliminar producto
+  Future<bool> eliminarProducto(String id) async {
+    _setOperating(true);
+    _clearError();
+
+    try {
+      final eliminado = await _productosService.eliminarProducto(id);
+      if (eliminado) {
+        _productos.removeWhere((p) => p.id == id);
+        _aplicarFiltros();
+      }
+      _setOperating(false);
+      return eliminado;
+    } catch (e) {
+      _setError(e.toString());
+      _setOperating(false);
+      return false;
     }
   }
 
@@ -74,6 +135,11 @@ class ProductosProvider with ChangeNotifier {
 
   void _setLoading(bool loading) {
     _isLoading = loading;
+    notifyListeners();
+  }
+
+  void _setOperating(bool operating) {
+    _isOperating = operating;
     notifyListeners();
   }
 

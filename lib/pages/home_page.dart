@@ -7,6 +7,7 @@ import '../widgets/carrito_badge.dart';
 import 'login_page.dart';
 import 'productos_page.dart';
 import 'pedidos_historial_page.dart';
+import 'productos_gestion_page.dart'; // Agregar import
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -47,6 +48,13 @@ class HomePage extends StatelessWidget {
                       title: Text('Mis Pedidos'),
                     ),
                   ),
+                  PopupMenuItem<String>(
+                    value: 'admin',
+                    child: const ListTile(
+                      leading: Icon(Icons.admin_panel_settings),
+                      title: Text('Gestión de Productos'),
+                    ),
+                  ),
                   const PopupMenuDivider(),
                   PopupMenuItem<String>(
                     value: 'logout',
@@ -67,6 +75,10 @@ class HomePage extends StatelessWidget {
                   } else if (value == 'orders') {
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const PedidosHistorialPage()),
+                    );
+                  } else if (value == 'admin') {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ProductosGestionPage()),
                     );
                   }
                 },
@@ -137,6 +149,30 @@ class HomePage extends StatelessWidget {
                     icon: const Icon(Icons.receipt_long),
                     label: const Text('Mis Pedidos'),
                     style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Botón de administración
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ProductosGestionPage()),
+                      );
+                    },
+                    icon: const Icon(Icons.admin_panel_settings),
+                    label: const Text('Gestión de Productos'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.purple,
+                      side: const BorderSide(color: Colors.purple),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
