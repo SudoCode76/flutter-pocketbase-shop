@@ -52,6 +52,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // NUEVO: Advertencia sobre stock
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline, color: Colors.blue, size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Al confirmar el pedido, se descontará automáticamente el stock de los productos.',
+                                  style: TextStyle(
+                                    color: Colors.blue[800],
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
                         // Resumen del pedido
                         _buildResumenPedido(carritoProvider),
 
@@ -104,7 +131,21 @@ class _CheckoutPageState extends State<CheckoutPage> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('${item.producto.nombre} x${item.cantidad}'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${item.producto.nombre} x${item.cantidad}'),
+                        Text(
+                          'Stock disponible: ${item.producto.stock}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: item.producto.stock >= item.cantidad
+                                ? Colors.green
+                                : Colors.red,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Text(
                     '\$${item.subtotal.toStringAsFixed(2)}',
@@ -219,6 +260,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
       PedidosProvider pedidosProvider,
       AuthProvider authProvider,
       ) {
+    // Verificar si algún producto no tiene stock suficiente
+    final stockInsuficiente = carritoProvider.items.any(
+            (item) => item.producto.stock < item.cantidad
+    );
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -232,30 +278,69 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
         ],
       ),
-      child: SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          onPressed: _aceptaTerminos && !pedidosProvider.isCreatingOrder
-              ? () => _confirmarPedido(context, carritoProvider, pedidosProvider, authProvider)
-              : null,
-          icon: pedidosProvider.isCreatingOrder
-              ? const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-              : const Icon(Icons.check_circle),
-          label: Text(
-            pedidosProvider.isCreatingOrder ? 'Procesando...' : 'Confirmar Pedido',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Advertencia de stock insuficiente
+          if (stockInsuficiente) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.warning, color: Colors.red, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Algunos productos no tienen stock suficiente. Revisa tu carrito.',
+                      style: TextStyle(
+                        color: Colors.red[800],
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: (_aceptaTerminos && !pedidosProvider.isCreatingOrder && !stockInsuficiente)
+                  ? () => _confirmarPedido(context, carritoProvider, pedidosProvider, authProvider)
+                  : null,
+              icon: pedidosProvider.isCreatingOrder
+                  ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+                  : const Icon(Icons.check_circle),
+              label: Text(
+                pedidosProvider.isCreatingOrder
+                    ? 'Procesando...'
+                    : stockInsuficiente
+                    ? 'Stock Insuficiente'
+                    : 'Confirmar Pedido',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: stockInsuficiente ? Colors.grey : null,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -269,19 +354,28 @@ class _CheckoutPageState extends State<CheckoutPage> {
     if (!_formKey.currentState!.validate()) return;
 
     try {
-      // Crear el pedido
+      // Crear el pedido con validación de stock
       final pedido = Pedido.fromCarrito(
         productosCarrito: carritoProvider.prepararParaPedido(),
         total: carritoProvider.total,
         usuarioId: authProvider.user!.id,
       );
 
-      final exito = await pedidosProvider.crearPedido(pedido);
+      final resultado = await pedidosProvider.crearPedidoConValidacion(pedido);
 
       if (mounted) {
-        if (exito) {
+        if (resultado['success']) {
           // Limpiar carrito
           carritoProvider.limpiarCarrito();
+
+          // Mostrar mensaje de éxito con información de stock
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(resultado['mensaje'] ?? 'Pedido creado exitosamente'),
+              backgroundColor: AppColors.successColor,
+              duration: const Duration(seconds: 3),
+            ),
+          );
 
           // Navegar a página de confirmación
           Navigator.of(context).pushReplacement(
@@ -292,10 +386,28 @@ class _CheckoutPageState extends State<CheckoutPage> {
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(pedidosProvider.error ?? 'Error al crear el pedido'),
-              backgroundColor: Colors.red,
+          // Mostrar error específico
+          String errorMessage = resultado['error'] ?? 'Error al crear el pedido';
+
+          // Si hay detalles específicos de stock, mostrarlos
+          if (resultado['detalles'] != null) {
+            final detalles = resultado['detalles'] as List;
+            errorMessage += '\n\nDetalles:\n${detalles.join('\n')}';
+          }
+
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Error al procesar pedido'),
+              content: SingleChildScrollView(
+                child: Text(errorMessage),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Entendido'),
+                ),
+              ],
             ),
           );
         }

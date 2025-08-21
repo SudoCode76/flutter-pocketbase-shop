@@ -135,4 +135,30 @@ class PocketBaseService {
       body: jsonEncode(data),
     );
   }
+
+  // NUEVO: Petición PATCH genérica
+  Future<http.Response> patch(String endpoint, Map<String, dynamic> data) async {
+    return await http.patch(
+      Uri.parse('${ApiConstants.apiUrl}$endpoint'),
+      headers: _headers,
+      body: jsonEncode(data),
+    );
+  }
+
+  // NUEVO: Petición PUT genérica
+  Future<http.Response> put(String endpoint, Map<String, dynamic> data) async {
+    return await http.put(
+      Uri.parse('${ApiConstants.apiUrl}$endpoint'),
+      headers: _headers,
+      body: jsonEncode(data),
+    );
+  }
+
+  // NUEVO: Petición DELETE genérica
+  Future<http.Response> delete(String endpoint) async {
+    return await http.delete(
+      Uri.parse('${ApiConstants.apiUrl}$endpoint'),
+      headers: _headers,
+    );
+  }
 }

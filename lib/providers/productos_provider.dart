@@ -35,6 +35,35 @@ class ProductosProvider with ChangeNotifier {
     }
   }
 
+  // NUEVO: Actualizar stock local después de un pedido
+  void actualizarStockLocal(List<Map<String, dynamic>> productosCarrito) {
+    for (final item in productosCarrito) {
+      final productoId = item['producto_id'];
+      final cantidadDescontada = item['cantidad'] as int;
+
+      final index = _productos.indexWhere((p) => p.id == productoId);
+      if (index >= 0) {
+        final productoActual = _productos[index];
+        final nuevoStock = productoActual.stock - cantidadDescontada;
+
+        // Crear nuevo producto con stock actualizado
+        final productoActualizado = Producto(
+          id: productoActual.id,
+          nombre: productoActual.nombre,
+          descripcion: productoActual.descripcion,
+          precio: productoActual.precio,
+          stock: nuevoStock >= 0 ? nuevoStock : 0, // Evitar stock negativo
+          created: productoActual.created,
+          updated: DateTime.now(),
+        );
+
+        _productos[index] = productoActualizado;
+      }
+    }
+
+    _aplicarFiltros();
+  }
+
   // Crear producto
   Future<bool> crearProducto(ProductoCreate productoData) async {
     _setOperating(true);
